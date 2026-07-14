@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>나의 할 일 목록</title>
+    <!-- Tailwind CSS를 활용해 모던하고 세련된 카드 스타일링 적용 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 추가적인 세부 커스텀 스타일 */
+        body {
+            background-color: #f3f4f6; /* 연한 그레이 배경 */
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 relative">
+
+    <!-- 커스텀 알림 토스트 (alert() 대체용) -->
+    <div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 bg-red-500 text-white px-5 py-3 rounded-xl shadow-xl opacity-0 translate-y-[-20px] pointer-events-none transition-all duration-300 z-50 flex items-center gap-2 text-sm font-semibold">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+        </svg>
+        <span id="toast-message">할 일을 입력하세요</span>
+    </div>
+
+    <!-- 중앙 정렬 및 최대 너비 500px 카드 컨테이너 -->
+    <div class="w-full max-w-[500px] bg-white rounded-2xl shadow-xl p-6 md:p-8 transition-all duration-300 hover:shadow-2xl">
+        
+        <!-- 앱 제목 -->
+        <h1 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+            <span class="text-indigo-600">
+                <!-- 심플하고 예쁜 체크 아이콘 SVG -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 inline-block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                </svg>
+            </span>
+            &nbsp; &nbsp; &nbsp; 나의 할 일 목록
+        </h1>
+
+        <!-- 입력 영역 -->
+        <div class="flex gap-2 mb-6">
+            <input 
+                id="todo-input"
+                type="text" 
+                placeholder="할 일을 입력하세요" 
+                class="flex-1 px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all placeholder:text-gray-400 text-gray-700 text-sm md:text-base"
+            >
+            <button 
+                id="add-button"
+                class="px-5 py-3 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 active:scale-95 transition-all text-sm md:text-base shadow-lg shadow-indigo-100"
+            >
+                추가
+            </button>
+        </div>
+
+        <!-- 할 일 목록 영역 -->
+        <div id="todo-container" class="space-y-3 min-h-[150px] transition-all duration-300">
+            
+            <!-- (JS 동적 렌더링 영역) -->
+            
+            <!-- 빈 목록 상태 안내 (기본 탑재) -->
+            <div id="empty-state" class="h-[150px] flex flex-col justify-center items-center border-2 border-dashed border-gray-100 rounded-xl p-6 text-center">
+                <div class="text-gray-300 mb-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <p class="text-gray-400 text-sm font-medium">등록된 할 일이 없습니다.</p>
+                <p class="text-gray-300 text-xs mt-1">새로운 할 일을 추가해 보세요!</p>
+            </div>
+
+            <!-- 할 일 리스트 태그 -->
+            <ul id="todo-list" class="space-y-2.5 max-h-[350px] overflow-y-auto pr-1"></ul>
+
+        </div>
+
+        <!-- 하단 정보 영역 -->
+        <div class="mt-6 pt-4 border-t border-gray-100 flex justify-between items-center text-xs text-gray-400">
+            <span id="todo-count">전체 0개, 완료 0개</span>
+            <span>로컬 저장소 동기화 중</span>
+        </div>
+
+    </div>
+
+    <!-- 스크립트 작성 영역 -->
+    <script>
+        // 할 일 데이터를 저장할 메모리 배열
+        let todos = [];
+
+        // DOM 요소 캐싱
+        let todoInput;
+        let addButton;
+        let todoList;
+        let emptyState;
+        let todoCount;
+        let toast;
+        let toastMessage;
+
+        // LocalStorage에 현재 할 일 데이터 저장하는 함수
+        function saveToLocalStorage() {
+            try {
+                localStorage.setItem('todos_data', JSON.stringify(todos));
+            } catch (error) {
+                console.error('LocalStorage 저장 중 오류 발생:', error);
+            }
+        }
+
+        // LocalStorage로부터 데이터 불러오는 함수
+        function loadFromLocalStorage() {
+            try {
+                const savedData = localStorage.getItem('todos_data');
+                if (savedData) {
+                    todos = JSON.parse(savedData);
+                }
+            } catch (error) {
+                console.error('LocalStorage 로드 중 오류 발생:', error);
+                todos = []; // 에러 시 빈 배열로 초기화
+            }
+        }
+
+        // 알림 토스트 띄우기 함수 (alert 대체)
+        function showToast(message) {
+            toastMessage.textContent = message;
+            toast.classList.remove('opacity-0', 'translate-y-[-20px]', 'pointer-events-none');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            // 2.5초 후 자동으로 닫기
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-20px]', 'pointer-events-none');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2500);
+        }
+
+        // 할 일 목록 렌더링 함수
+        function render() {
+            // 리스트 초기화
+            todoList.innerHTML = '';
+
+            // 빈 목록 처리
+            if (todos.length === 0) {
+                emptyState.classList.remove('hidden');
+                todoList.classList.add('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                todoList.classList.remove('hidden');
+
+                // 아이템 하나씩 요소 생성
+                todos.forEach(todo => {
+                    const li = document.createElement('li');
+                    li.className = `flex items-center justify-between p-3.5 bg-gray-50 rounded-xl border border-gray-100 transition-all hover:bg-gray-100/70 group ${todo.completed ? 'opacity-70' : ''}`;
+                    
+                    li.innerHTML = `
+                        <div class="flex items-center gap-3 flex-1 min-w-0">
+                            <!-- 커스텀 스타일 느낌의 체크박스 -->
+                            <input 
+                                type="checkbox" 
+                                ${todo.completed ? 'checked' : ''} 
+                                class="w-5 h-5 rounded-md border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer transition-all"
+                                onchange="toggleTodo(${todo.id})"
+                            >
+                            <!-- 텍스트 영역 (완료 시 취소선 적용) -->
+                            <span class="text-sm md:text-base text-gray-700 truncate ${todo.completed ? 'line-through text-gray-400 decoration-1' : 'font-medium'}">
+                                ${escapeHtml(todo.text)}
+                            </span>
+                        </div>
+                        <!-- 삭제 버튼 -->
+                        <button 
+                            onclick="deleteTodo(${todo.id})"
+                            class="p-1.5 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-all md:opacity-0 group-hover:opacity-100 focus:opacity-100"
+                            title="삭제"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    `;
+                    todoList.appendChild(li);
+                });
+            }
+
+            // 개수 업데이트 (전체 N개, 완료 N개)
+            const totalCount = todos.length;
+            const completedCount = todos.filter(t => t.completed).length;
+            todoCount.textContent = `전체 ${totalCount}개, 완료 ${completedCount}개`;
+        }
+
+        // 할 일 추가 함수
+        function addTodo() {
+            const text = todoInput.value.trim();
+
+            if (!text) {
+                showToast('할 일을 입력하세요');
+                todoInput.focus();
+                return;
+            }
+
+            // 새 Todo 객체 생성
+            const newTodo = {
+                id: Date.now(),
+                text: text,
+                completed: false
+            };
+
+            todos.push(newTodo);
+            todoInput.value = ''; // 입력창 비우기
+            todoInput.focus();
+            
+            saveToLocalStorage(); // 저장소 동기화
+            render();
+        }
+
+        // 할 일 완료 여부 토글 함수 (전역 스코프 바인딩을 위해 윈도우 객체 연결)
+        window.toggleTodo = function(id) {
+            todos = todos.map(todo => {
+                if (todo.id === id) {
+                    return { ...todo, completed: !todo.completed };
+                }
+                return todo;
+            });
+            saveToLocalStorage(); // 저장소 동기화
+            render();
+        }
+
+        // 할 일 삭제 함수 (전역 스코프 바인딩)
+        window.deleteTodo = function(id) {
+            todos = todos.filter(todo => todo.id !== id);
+            saveToLocalStorage(); // 저장소 동기화
+            render();
+        }
+
+        // HTML 이스케이프 함수 (XSS 방지)
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+        }
+
+        // 이번 단계 요구사항에 따라 빈 initApp 함수만 정의해 둡니다.
+        function initApp() {
+            // DOM 엘리먼트들 할당
+            todoInput = document.getElementById('todo-input');
+            addButton = document.getElementById('add-button');
+            todoList = document.getElementById('todo-list');
+            emptyState = document.getElementById('empty-state');
+            todoCount = document.getElementById('todo-count');
+            toast = document.getElementById('toast');
+            toastMessage = document.getElementById('toast-message');
+
+            // 1. 추가 버튼 클릭 이벤트
+            addButton.addEventListener('click', addTodo);
+
+            // 2. 엔터 키 이벤트 핸들러 추가
+            todoInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    addTodo();
+                }
+            });
+
+            // LocalStorage로부터 기존 데이터 불러오기
+            loadFromLocalStorage();
+
+            // 초기 렌더링
+            render();
+        }
+
+        // 페이지 로드 시 실행
+        window.addEventListener('DOMContentLoaded', () => {
+            initApp();
+        });
+    </script>
+</body>
+</html>
